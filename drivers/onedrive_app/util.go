@@ -86,6 +86,10 @@ func (d *OnedriveAPP) _accessToken() error {
 }
 
 func (d *OnedriveAPP) Request(url string, method string, callback base.ReqCallback, resp interface{}) ([]byte, error) {
+	return d.request(url, method, callback, resp, false)
+}
+
+func (d *OnedriveAPP) request(url string, method string, callback base.ReqCallback, resp interface{}, retried bool) ([]byte, error) {
 	req := base.RestyClient.R()
 	req.SetHeader("Authorization", "Bearer "+d.AccessToken)
 	if callback != nil {
@@ -101,12 +105,13 @@ func (d *OnedriveAPP) Request(url string, method string, callback base.ReqCallba
 		return nil, err
 	}
 	if e.Error.Code != "" {
-		if e.Error.Code == "InvalidAuthenticationToken" {
+		if e.Error.Code == "InvalidAuthenticationToken" && !retried {
 			err = d.accessToken()
 			if err != nil {
 				return nil, err
 			}
-			return d.Request(url, method, callback, resp)
+			// retry once with the refreshed token, never loop on a bad token
+			return d.request(url, method, callback, resp, true)
 		}
 		return nil, errors.New(e.Error.Message)
 	}

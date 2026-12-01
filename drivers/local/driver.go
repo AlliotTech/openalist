@@ -326,6 +326,18 @@ func (d *Local) Remove(ctx context.Context, obj model.Obj) error {
 			dstPath = filepath.Join(d.RecycleBinPath, obj.GetName()+"_"+time.Now().Format("20060102150405"))
 		}
 		err = os.Rename(obj.GetPath(), dstPath)
+		if isCrossDeviceError(err) {
+			err = d.copyForMove(obj.GetPath(), dstPath)
+			if err != nil {
+				_ = os.RemoveAll(dstPath)
+			} else {
+				if obj.IsDir() {
+					err = os.RemoveAll(obj.GetPath())
+				} else {
+					err = os.Remove(obj.GetPath())
+				}
+			}
+		}
 	}
 	if err != nil {
 		return err
